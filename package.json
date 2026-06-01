@@ -1,0 +1,16 @@
+{
+  "name": "ai-infra-constraint-tracker",
+  "version": "1.0.0",
+  "description": "AI Infrastructure Constraint Tracker with live source refresh",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {
+    "node-fetch": "^3.3.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

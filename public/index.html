@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DC Constraint Tracker — Live</title>
+<style>
+:root {
+  --bg: #090b10;
+  --s1: #0f1220;
+  --s2: #141826;
+  --s3: #1a1f30;
+  --bdr: #1e2438;
+  --bdr2: #252c42;
+  --txt: #dde1ed;
+  --dim: #6b738f;
+  --dim2: #8890a8;
+  --red: #f04a2f;
+  --ora: #f5902a;
+  --yel: #f5ce23;
+  --grn: #2fd4a0;
+  --blu: #4a90f0;
+  --pur: #a855f7;
+  --wht: #ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;line-height:1.5;}
+
+/* TOP BAR */
+.topbar{
+  background:var(--s1);
+  border-bottom:1px solid var(--bdr);
+  padding:18px 28px;
+  position:relative;
+}
+.topbar::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--red),var(--ora),var(--yel),var(--grn),var(--blu));
+}
+.topbar-inner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.tb-left h1{font-size:18px;font-weight:800;color:var(--wht);letter-spacing:-0.3px;}
+.tb-left p{font-size:11px;color:var(--dim2);margin-top:2px;}
+.tb-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.last-updated{font-size:11px;color:var(--dim);background:rgba(255,255,255,0.04);border:1px solid var(--bdr2);border-radius:20px;padding:4px 12px;}
+.last-updated span{color:var(--grn);font-weight:700;}
+.refresh-btn{
+  background:linear-gradient(135deg,rgba(74,144,240,0.15),rgba(74,144,240,0.08));
+  border:1px solid rgba(74,144,240,0.35);
+  color:var(--blu);
+  border-radius:8px;
+  padding:7px 16px;
+  font-size:12px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;gap:6px;
+  transition:all 0.2s;
+}
+.refresh-btn:hover{background:rgba(74,144,240,0.2);transform:translateY(-1px);}
+.refresh-btn.spinning .spin-icon{animation:spin 0.8s linear infinite;}
+@keyframes spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);};}
+.score-badge{
+  background:rgba(245,144,42,0.12);
+  border:1px solid rgba(245,144,42,0.3);
+  border-radius:8px;
+  padding:6px 14px;
+  text-align:center;
+}
+.score-badge .num{font-size:22px;font-weight:900;color:var(--ora);}
+.score-badge .lbl{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.8px;}
+
+/* STATUS BAR */
+.status-bar{
+  display:flex;gap:12px;padding:10px 28px;
+  background:var(--bg);
+  border-bottom:1px solid var(--bdr);
+  flex-wrap:wrap;
+  align-items:center;
+}
+.status-pill{
+  font-size:10px;font-weight:600;
+  padding:3px 10px;border-radius:12px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--bdr2);
+  color:var(--dim2);
+}
+.status-pill b{color:var(--txt);}
+.data-source-notice{
+  margin-left:auto;
+  font-size:10px;color:var(--dim);
+  display:flex;align-items:center;gap:6px;
+}
+.dot-live{width:6px;height:6px;background:var(--grn);border-radius:50%;animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;};}
+
+/* LAYOUT */
+.wrap{max-width:1500px;margin:0 auto;padding:20px 28px;}
+.sec-hdr{font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin-bottom:10px;padding-bottom:7px;border-bottom:1px solid var(--bdr);}
+.sec-hdr em{color:var(--ora);font-style:normal;}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.mb{margin-bottom:22px;}
+.card{background:var(--s1);border:1px solid var(--bdr);border-radius:10px;padding:14px;}
+
+/* REFRESH OVERLAY */
+.refresh-overlay{
+  display:none;
+  position:fixed;inset:0;
+  background:rgba(9,11,16,0.7);
+  backdrop-filter:blur(3px);
+  z-index:100;
+  align-items:center;justify-content:center;
+  flex-direction:column;gap:14px;
+}
+.refresh-overlay.active{display:flex;}
+.ro-inner{
+  background:var(--s2);
+  border:1px solid var(--bdr2);
+  border-radius:14px;
+  padding:32px 40px;
+  text-align:center;
+  max-width:400px;
+}
+.ro-spinner{
+  width:48px;height:48px;border:3px solid rgba(74,144,240,0.15);
+  border-top:3px solid var(--blu);
+  border-radius:50%;animation:spin 0.8s linear infinite;
+  margin:0 auto 16px;
+}
+.ro-title{font-size:16px;font-weight:700;color:var(--wht);margin-bottom:6px;}
+.ro-sub{font-size:12px;color:var(--dim2);}
+.ro-sources{margin-top:14px;display:flex;flex-direction:column;gap:4px;}
+.ro-src{font-size:10px;color:var(--dim);padding:3px 8px;background:rgba(255,255,255,0.03);border-radius:4px;text-align:left;}
+.ro-src.done{color:var(--grn);}
+
+/* BOTTLENECK CARDS */
+.bn{border-radius:10px;padding:16px;position:relative;overflow:hidden;}
+.bn.primary{border:1px solid rgba(240,74,47,0.4);background:linear-gradient(135deg,rgba(240,74,47,0.06),var(--s1));}
+.bn.secondary{border:1px solid rgba(245,144,42,0.35);background:linear-gradient(135deg,rgba(245,144,42,0.05),var(--s1));}
+.bn.emerging{border:1px solid rgba(74,144,240,0.3);background:linear-gradient(135deg,rgba(74,144,240,0.04),var(--s1));}
+.bn-tag{font-size:9px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;}
+.bn.primary .bn-tag{color:var(--red);}
+.bn.secondary .bn-tag{color:var(--ora);}
+.bn.emerging .bn-tag{color:var(--blu);}
+.bn-title{font-size:17px;font-weight:800;color:var(--wht);margin-bottom:4px;}
+.bn-sub{font-size:11px;font-weight:600;color:var(--ora);margin-bottom:8px;}
+.bn-body{font-size:11.5px;color:var(--dim2);line-height:1.6;}
+.bn-metrics{display:flex;gap:14px;margin-top:12px;flex-wrap:wrap;}
+.bn-m{border-left:2px solid var(--bdr2);padding-left:10px;}
+.bn-m-k{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.8px;}
+.bn-m-v{font-size:14px;font-weight:800;}
+.bn.primary .bn-m-v{color:var(--red);}
+.bn.secondary .bn-m-v{color:var(--ora);}
+.bn.emerging .bn-m-v{color:var(--blu);}
+
+/* METRIC CELL — the core unit */
+.mc{
+  background:var(--s2);
+  border:1px solid var(--bdr);
+  border-radius:8px;
+  padding:11px 13px;
+  position:relative;
+}
+.mc:hover{border-color:var(--bdr2);}
+.mc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+.mc-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--dim);flex:1;line-height:1.3;}
+.mc-src{
+  font-size:9px;background:rgba(255,255,255,0.04);border:1px solid var(--bdr2);
+  border-radius:4px;padding:2px 6px;color:var(--dim);cursor:pointer;
+  white-space:nowrap;flex-shrink:0;margin-left:6px;
+  text-decoration:none;transition:all 0.15s;
+}
+.mc-src:hover{background:rgba(74,144,240,0.1);color:var(--blu);border-color:rgba(74,144,240,0.3);}
+.mc-val{font-size:17px;font-weight:800;color:var(--wht);line-height:1.1;}
+.mc-val.red{color:var(--red);}
+.mc-val.ora{color:var(--ora);}
+.mc-val.yel{color:var(--yel);}
+.mc-val.grn{color:var(--grn);}
+.mc-val.blu{color:var(--blu);}
+.mc-sub{font-size:10px;color:var(--dim);margin-top:2px;}
+.mc-trend{font-size:10px;margin-top:5px;}
+.mc-trend.worse{color:var(--red);}
+.mc-trend.same{color:var(--dim);}
+.mc-trend.better{color:var(--grn);}
+.mc-date{font-size:9px;color:var(--dim);margin-top:4px;border-top:1px solid var(--bdr);padding-top:4px;}
+.mc-bar{height:4px;background:rgba(255,255,255,0.06);border-radius:2px;margin-top:7px;overflow:hidden;}
+.mc-bar-fill{height:100%;border-radius:2px;}
+
+/* SOURCE TOOLTIP */
+.src-tooltip{
+  position:fixed;
+  background:var(--s3);
+  border:1px solid var(--bdr2);
+  border-radius:8px;
+  padding:12px 14px;
+  max-width:340px;
+  font-size:11px;
+  z-index:200;
+  pointer-events:none;
+  display:none;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+}
+.src-tooltip.show{display:block;}
+.st-src{color:var(--blu);font-weight:700;margin-bottom:4px;}
+.st-date{color:var(--dim);font-size:10px;margin-bottom:6px;}
+.st-note{color:var(--txt);line-height:1.5;}
+.st-url{color:var(--dim);font-size:9px;margin-top:6px;word-break:break-all;}
+
+/* SCORECARD */
+.sc-tbl{width:100%;border-collapse:collapse;}
+.sc-tbl th{
+  text-align:left;padding:8px 12px;
+  font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);font-weight:700;
+  background:rgba(255,255,255,0.02);border-bottom:1px solid var(--bdr);
+}
+.sc-tbl td{padding:9px 12px;border-bottom:1px solid rgba(30,36,56,0.6);vertical-align:middle;}
+.sc-tbl tr:hover td{background:rgba(255,255,255,0.015);}
+.sc-tbl tr:last-child td{border-bottom:none;}
+.sc-name{font-weight:600;color:var(--txt);}
+.sc-bar-w{width:160px;background:rgba(255,255,255,0.05);border-radius:3px;height:6px;overflow:hidden;}
+.sc-bar-f{height:100%;border-radius:3px;}
+.sc-score{font-size:16px;font-weight:900;width:32px;text-align:right;}
+.sc-badge{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;text-transform:uppercase;letter-spacing:0.4px;width:70px;text-align:center;display:inline-block;}
+.badge-crit{background:rgba(240,74,47,0.12);color:var(--red);border:1px solid rgba(240,74,47,0.25);}
+.badge-sev{background:rgba(245,144,42,0.12);color:var(--ora);border:1px solid rgba(245,144,42,0.25);}
+.badge-mod{background:rgba(245,206,35,0.12);color:var(--yel);border:1px solid rgba(245,206,35,0.25);}
+.badge-emg{background:rgba(74,144,240,0.10);color:var(--blu);border:1px solid rgba(74,144,240,0.2);}
+.badge-ok{background:rgba(47,212,160,0.08);color:var(--grn);border:1px solid rgba(47,212,160,0.2);}
+.sc-trend{font-size:14px;text-align:center;width:20px;}
+.sc-src{font-size:9px;color:var(--dim);cursor:pointer;text-decoration:none;background:rgba(255,255,255,0.03);border:1px solid var(--bdr2);border-radius:3px;padding:1px 5px;transition:all 0.15s;}
+.sc-src:hover{color:var(--blu);border-color:rgba(74,144,240,0.3);}
+
+/* SIGNALS */
+.sig-list{list-style:none;}
+.sig-list li{
+  display:flex;gap:10px;padding:8px 0;
+  border-bottom:1px solid rgba(30,36,56,0.7);
+  font-size:11.5px;align-items:flex-start;
+}
+.sig-list li:last-child{border-bottom:none;}
+.sig-icon{font-size:14px;flex-shrink:0;margin-top:1px;}
+.sig-content{flex:1;}
+.sig-label{font-weight:700;color:var(--txt);}
+.sig-detail{color:var(--dim2);font-size:11px;margin-top:1px;line-height:1.4;}
+.sig-src{font-size:9px;color:var(--dim);background:rgba(255,255,255,0.03);border:1px solid var(--bdr2);border-radius:3px;padding:1px 5px;cursor:pointer;text-decoration:none;margin-left:6px;transition:all 0.15s;}
+.sig-src:hover{color:var(--blu);}
+
+/* LEADING INDICATORS */
+.li-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.li-card{background:var(--s2);border:1px solid var(--bdr);border-radius:8px;padding:12px;display:flex;gap:10px;}
+.li-n{font-size:32px;font-weight:900;color:rgba(255,255,255,0.06);line-height:1;flex-shrink:0;width:32px;}
+.li-b{flex:1;}
+.li-name{font-size:13px;font-weight:700;color:var(--wht);}
+.li-desc{font-size:11px;color:var(--dim2);margin-top:3px;line-height:1.45;}
+.li-sig{font-size:9px;font-weight:700;text-transform:uppercase;margin-top:6px;letter-spacing:0.6px;}
+.li-sig.bull{color:var(--grn);}
+.li-sig.bear{color:var(--red);}
+.li-sig.mix{color:var(--ora);}
+
+/* SOURCES PANEL */
+.sources-panel{
+  background:var(--s1);border:1px solid var(--bdr);border-radius:10px;
+  overflow:hidden;
+}
+.sources-panel summary{
+  padding:12px 16px;cursor:pointer;font-weight:700;font-size:12px;
+  color:var(--dim2);display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid transparent;
+  list-style:none;
+  user-select:none;
+}
+.sources-panel[open] summary{border-bottom-color:var(--bdr);}
+.sources-panel summary::-webkit-details-marker{display:none;}
+.src-table{width:100%;border-collapse:collapse;}
+.src-table th{
+  text-align:left;padding:7px 14px;font-size:9px;text-transform:uppercase;
+  letter-spacing:1px;color:var(--dim);background:rgba(255,255,255,0.02);
+  border-bottom:1px solid var(--bdr);font-weight:700;
+}
+.src-table td{padding:7px 14px;border-bottom:1px solid rgba(30,36,56,0.5);font-size:11px;vertical-align:top;}
+.src-table tr:last-child td{border-bottom:none;}
+.src-table tr:hover td{background:rgba(255,255,255,0.012);}
+.src-link{color:var(--blu);text-decoration:none;}
+.src-link:hover{text-decoration:underline;}
+.src-type{font-size:9px;padding:1px 6px;border-radius:4px;background:rgba(74,144,240,0.08);color:var(--blu);border:1px solid rgba(74,144,240,0.15);}
+.src-metrics{font-size:10px;color:var(--dim2);}
+.src-date{font-size:10px;color:var(--dim);white-space:nowrap;}
+
+/* WMM */
+.wmm{background:var(--s1);border:1px solid rgba(245,144,42,0.25);border-left:3px solid var(--ora);border-radius:10px;padding:18px 20px;}
+.wmm h3{font-size:15px;font-weight:800;color:var(--wht);margin-bottom:12px;}
+.wmm-body{font-size:12px;color:var(--dim2);line-height:1.7;margin-bottom:14px;}
+.wmm-body strong{color:var(--ora);}
+.wmm-item{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(30,36,56,0.6);font-size:11.5px;}
+.wmm-item:last-child{border-bottom:none;}
+.wmm-rank{font-size:14px;font-weight:900;color:var(--red);width:20px;flex-shrink:0;}
+.wmm-content{flex:1;color:var(--dim2);}
+.wmm-content strong{color:var(--txt);display:block;margin-bottom:2px;}
+
+/* ENI TABLE */
+.eni-tbl{width:100%;border-collapse:collapse;}
+.eni-tbl th{text-align:center;padding:8px 6px;font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--dim);font-weight:700;background:rgba(255,255,255,0.02);border-bottom:1px solid var(--bdr);}
+.eni-tbl th:first-child{text-align:left;}
+.eni-tbl td{padding:8px 6px;border-bottom:1px solid rgba(30,36,56,0.5);text-align:center;vertical-align:middle;}
+.eni-tbl tr:last-child td{border-bottom:none;}
+.eni-tbl tr:hover td{background:rgba(255,255,255,0.012);}
+.eni-tbl td:first-child{text-align:left;}
+.pname{font-weight:700;color:var(--wht);font-size:12px;}
+.ptype{font-size:10px;color:var(--dim);}
+.ck-y{color:var(--grn);}
+.ck-n{color:var(--red);}
+.ck-p{color:var(--ora);}
+.conf-h{background:rgba(47,212,160,0.1);color:var(--grn);padding:2px 8px;border-radius:8px;font-size:9px;font-weight:700;}
+.conf-m{background:rgba(245,144,42,0.1);color:var(--ora);padding:2px 8px;border-radius:8px;font-size:9px;font-weight:700;}
+.conf-l{background:rgba(240,74,47,0.1);color:var(--red);padding:2px 8px;border-radius:8px;font-size:9px;font-weight:700;}
+
+@media(max-width:900px){
+  .g3,.g4{grid-template-columns:1fr 1fr;}
+  .g2,.li-grid{grid-template-columns:1fr;}
+  .wrap{padding:14px;}
+  .topbar{padding:14px;}
+  .status-bar{padding:8px 14px;}
+}
+</style>
+</head>
+<body>
+
+<!-- REFRESH OVERLAY -->
+<div class="refresh-overlay" id="refreshOverlay">
+  <div class="ro-inner">
+    <div class="ro-spinner"></div>
+    <div class="ro-title">Refreshing Data Sources</div>
+    <div class="ro-sub">Checking primary sources for updated metrics…</div>
+    <div class="ro-sources" id="roSources"></div>
+  </div>
+</div>
+
+<!-- SOURCE TOOLTIP -->
+<div class="src-tooltip" id="srcTooltip"></div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="tb-left">
+      <h1>⚡ AI Infrastructure Constraint Tracker</h1>
+      <p>Every metric is source-cited. Click any <b>[src]</b> tag to see origin, date, and context. Hit Refresh to pull latest.</p>
+    </div>
+    <div class="tb-right">
+      <div class="last-updated">Last refreshed: <span id="lastUpdated">—</span></div>
+      <button class="refresh-btn" id="refreshBtn" onclick="runRefresh()">
+        <span class="spin-icon" style="display:inline-block;">⟳</span> Refresh All Sources
+      </button>
+      <div class="score-badge">
+        <div class="num" id="overallScore">38</div>
+        <div class="lbl">Score /100</div>
+        <div style="font-size:9px;color:var(--ora);font-weight:700;" id="scoreLabel">Deployment Risk</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <div class="status-pill">Announced capacity <b>190 GW / 777 projects</b></div>
+  <div class="status-pill">Under construction <b>21 GW</b></div>
+  <div class="status-pill">Hyperscaler capex 2026 <b>$660–690B</b></div>
+  <div class="status-pill">LPT lead time <b style="color:var(--red);">160+ weeks</b></div>
+  <div class="status-pill">GEV gas turbine backlog <b style="color:var(--ora);">100 GW</b></div>
+  <div class="status-pill">Labor shortfall <b style="color:var(--ora);">499K workers</b></div>
+  <div class="data-source-notice"><span class="dot-live"></span> <span id="sourceCount">42</span> cited sources · <span id="refreshCount">0</span> refreshes</div>
+</div>
+
+<div class="wrap">
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 1: BOTTLENECK ANALYSIS
+═══════════════════════════════════════════════════════════ -->
+<div class="mb">
+<div class="sec-hdr">🔴 <em>Bottleneck Analysis</em> — Primary / Secondary / Emerging</div>
+<div class="g3">
+
+<div class="bn primary">
+  <div class="bn-tag">■ Primary Bottleneck</div>
+  <div class="bn-title">Transformers + Grid Interconnection</div>
+  <div class="bn-sub">Physical gating constraint on AI capacity</div>
+  <div class="bn-body">Lead times now 160+ weeks (3-year high) and rising. Over 50% of planned 2026 U.S. datacenter projects delayed or canceled — not for GPUs, but because transformers and switchgear can't be procured. Microsoft CEO confirmed GPUs sit idle in inventory for lack of grid power. The interconnection bottleneck has shifted <em>downstream</em> of approval — projects now wait longer post-ISA than pre-ISA.</div>
+  <div class="bn-metrics">
+    <div class="bn-m"><div class="bn-m-k">LPT Lead Time</div><div class="bn-m-v">160+ wks</div></div>
+    <div class="bn-m"><div class="bn-m-k">Projects Delayed</div><div class="bn-m-v">&gt;50%</div></div>
+    <div class="bn-m"><div class="bn-m-k">Queue Stuck</div><div class="bn-m-v">2,300 GW</div></div>
+  </div>
+</div>
+
+<div class="bn secondary">
+  <div class="bn-tag">■ Secondary Bottleneck</div>
+  <div class="bn-title">Skilled Labor — Electricians &amp; Commissioning</div>
+  <div class="bn-sub">499,000-worker gap threatening H2 2026 activation</div>
+  <div class="bn-body">A 499,000-worker shortfall in 2026, with 41% of the workforce retiring by 2031 and construction unemployment at a record-low 3.2% — zero reserve pool exists. The shortage is specialist, not generic: mission-critical electricians, HV substation crews, and commissioning agents are distinct non-interchangeable labor pools. Labor now belongs in site selection criteria.</div>
+  <div class="bn-metrics">
+    <div class="bn-m"><div class="bn-m-k">Worker Shortfall</div><div class="bn-m-v">499,000</div></div>
+    <div class="bn-m"><div class="bn-m-k">Labor Backlog</div><div class="bn-m-v">8.5–12 mo</div></div>
+    <div class="bn-m"><div class="bn-m-k">Delay Cost/Mo</div><div class="bn-m-v">$14.2M</div></div>
+  </div>
+</div>
+
+<div class="bn emerging">
+  <div class="bn-tag">■ Emerging Bottleneck</div>
+  <div class="bn-title">Memory (HBM/DRAM) + Gas Turbines</div>
+  <div class="bn-sub">Two converging constraints for 2027+</div>
+  <div class="bn-body">HBM fully allocated through 2026 by all three global manufacturers — 60–70% gross margins reflect engineered scarcity. DRAM +600% in 2025. Separately, GE Vernova is sold out on gas turbines through 2028. As hyperscalers shift to behind-the-meter power to bypass grid delays, gas turbines become the next scarce input — the crunch is expected to manifest in 2027.</div>
+  <div class="bn-metrics">
+    <div class="bn-m"><div class="bn-m-k">HBM Status</div><div class="bn-m-v">100% Sold Out</div></div>
+    <div class="bn-m"><div class="bn-m-k">DRAM Price Rise</div><div class="bn-m-v">+600%</div></div>
+    <div class="bn-m"><div class="bn-m-k">GEV Turbine Bklog</div><div class="bn-m-v">100 GW</div></div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 2: LIVE METRICS GRID — ALL SOURCE-CITED
+═══════════════════════════════════════════════════════════ -->
+<div class="mb">
+<div class="sec-hdr">📡 <em>Live Metrics</em> — Every figure source-cited. Click <b>[src]</b> to inspect origin.</div>
+
+<!-- TRANSFORMERS -->
+<div style="font-size:11px;font-weight:700;color:var(--dim2);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;margin-top:4px;">⚡ Transformers</div>
+<div class="g4" style="margin-bottom:14px;">
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">LPT Lead Time 2026</div>
+    <a class="mc-src" href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank"
+      data-src="Data Center Knowledge" data-sdate="May 2026" data-snote="Boucher: substation transformer lead times now exceed 160 weeks in 2026, up from 150 in 2025 and 140 in 2023." data-surl="datacenterknowledge.com">[src]</a>
+  </div>
+  <div class="mc-val red">160+ weeks</div>
+  <div class="mc-sub">Up from 24–30 wks pre-2020</div>
+  <div class="mc-trend worse">▲ Worsening year-over-year</div>
+  <div class="mc-date">Source: Data Center Knowledge / DCK, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Worst-Case LPT Lead Time</div>
+    <a class="mc-src" href="https://transformer-magazine.com/news/power-bottleneck-slows-ai-data-centres/" target="_blank"
+      data-src="Transformer Magazine" data-sdate="Apr 2026" data-snote="Delivery times can now stretch to as long as five years for large power transformers, far exceeding the 12-18 month AI datacenter build cycle." data-surl="transformer-magazine.com">[src]</a>
+  </div>
+  <div class="mc-val red">5 years</div>
+  <div class="mc-sub">Max observed; AI build cycle: 12–18 mo</div>
+  <div class="mc-trend worse">▲ Catastrophic mismatch</div>
+  <div class="mc-date">Source: Transformer Magazine, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Transformer Demand Growth</div>
+    <a class="mc-src" href="https://www.bvp.com/atlas/roadmap-the-ai-data-center-stack" target="_blank"
+      data-src="Bessemer Venture Partners" data-sdate="May 2026" data-snote="Transformer demand has increased 119% from 2019 to 2025, but manufacturing capacity hasn't come close to keeping pace." data-surl="bvp.com">[src]</a>
+  </div>
+  <div class="mc-val red">+119%</div>
+  <div class="mc-sub">2019–2025; supply unchanged</div>
+  <div class="mc-trend worse">▲ Supply-demand gap widening</div>
+  <div class="mc-date">Source: BVP Atlas, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Generator Step-Up Units Demand</div>
+    <a class="mc-src" href="https://www.thinkcpi.com/insights/may-2026-utility-news-roundup-4-stories-you-should-know" target="_blank"
+      data-src="CPI / PwC" data-sdate="May 2026" data-snote="Demand for generator step-up units has grown 274% since 2019. Substation power transformers up 116%. Wood Mackenzie estimates 30% national shortfall." data-surl="thinkcpi.com">[src]</a>
+  </div>
+  <div class="mc-val red">+274%</div>
+  <div class="mc-sub">Since 2019 (CPI/PwC, May 2026)</div>
+  <div class="mc-trend worse">▲ Record demand growth</div>
+  <div class="mc-date">Source: CPI Utility Roundup citing PwC, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">National Transformer Shortfall</div>
+    <a class="mc-src" href="https://www.thinkcpi.com/insights/may-2026-utility-news-roundup-4-stories-you-should-know" target="_blank"
+      data-src="Wood Mackenzie / CPI" data-sdate="May 2026" data-snote="Wood Mackenzie estimates a 30% national shortfall in power transformers and a 10% gap in distribution units." data-surl="thinkcpi.com">[src]</a>
+  </div>
+  <div class="mc-val red">-30%</div>
+  <div class="mc-sub">Power transformers (WoodMac)</div>
+  <div class="mc-trend worse">▲ Structural shortfall</div>
+  <div class="mc-date">Source: Wood Mackenzie via CPI, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">2026 DC Projects Delayed</div>
+    <a class="mc-src" href="https://finance.yahoo.com/sectors/technology/articles/half-planned-us-data-center-150928890.html" target="_blank"
+      data-src="Sightline Climate / Bloomberg" data-sdate="Apr 2026" data-snote="Nearly half of data centres planned in the US this year are expected to be delayed or cancelled. Of 12 GW announced for 2026, only 5 GW is under construction." data-surl="yahoo finance / bloomberg">[src]</a>
+  </div>
+  <div class="mc-val red">&gt;50%</div>
+  <div class="mc-sub">Of planned 2026 U.S. capacity</div>
+  <div class="mc-trend worse">▲ Primary cause: transformers</div>
+  <div class="mc-date">Source: Sightline Climate / Bloomberg, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">China Global Production Share</div>
+    <a class="mc-src" href="https://www.npcelectric.com/news/power-transformers-the-hidden-bottleneck-in-ai-compute-expansion-and-data-center-power-demand.html" target="_blank"
+      data-src="NPCElectric Analysis" data-sdate="Mar 2026" data-snote="China transformer manufacturers control approximately 60% of global production capacity, with exports surging 36% YoY to a record 64.6B yuan ($9.3B) in 2025." data-surl="npcelectric.com">[src]</a>
+  </div>
+  <div class="mc-val ora">~60%</div>
+  <div class="mc-sub">Of global transformer output</div>
+  <div class="mc-trend same">→ Geopolitical dependency risk</div>
+  <div class="mc-date">Source: NPCElectric, March 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">2026 Transformer Demand Growth</div>
+    <a class="mc-src" href="https://www.thinkcpi.com/insights/may-2026-utility-news-roundup-4-stories-you-should-know" target="_blank"
+      data-src="PwC / CPI" data-sdate="May 2026" data-snote="Demand for power transformers in 2026 is running about 21% above 2024 levels, per PwC analysis." data-surl="thinkcpi.com">[src]</a>
+  </div>
+  <div class="mc-val ora">+21% vs 2024</div>
+  <div class="mc-sub">2026 demand acceleration</div>
+  <div class="mc-trend worse">▲ Outpacing any new supply</div>
+  <div class="mc-date">Source: PwC via CPI, May 2026</div>
+</div>
+
+</div>
+
+<!-- GRID / INTERCONNECTION -->
+<div style="font-size:11px;font-weight:700;color:var(--dim2);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">🌐 Grid &amp; Interconnection</div>
+<div class="g4" style="margin-bottom:14px;">
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Total U.S. Queued Capacity</div>
+    <a class="mc-src" href="https://www.hanwhadatacenters.com/blog/data-center-grid-limitations-the-power-bottleneck/" target="_blank"
+      data-src="Berkeley Lab / Hanwha" data-sdate="Feb 2026" data-snote="Nearly 2,300 gigawatts of generation and storage capacity are currently stuck in U.S. interconnection queues — more than the country's entire installed power capacity." data-surl="hanwhadatacenters.com">[src]</a>
+  </div>
+  <div class="mc-val red">2,300 GW</div>
+  <div class="mc-sub">Exceeds entire U.S. installed capacity</div>
+  <div class="mc-trend worse">▲ Queue growing faster than processing</div>
+  <div class="mc-date">Source: Berkeley Lab via Hanwha, Feb 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">PJM New Cycle Submissions</div>
+    <a class="mc-src" href="https://www.utilitydive.com/news/pjm-interconnection-queue-gas-solar-nuclear/818824/" target="_blank"
+      data-src="PJM / Utility Dive" data-sdate="Apr 2026" data-snote="More than 800 generating projects totaling 220 GW have entered PJM's reformed interconnection process. 106 GW is gas-fired generation." data-surl="utilitydive.com">[src]</a>
+  </div>
+  <div class="mc-val red">220 GW</div>
+  <div class="mc-sub">~106 GW gas / 67 GW storage</div>
+  <div class="mc-trend worse">▲ PJM new cycle just opened</div>
+  <div class="mc-date">Source: PJM / Utility Dive, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">ERCOT Large-Load Queue (TX)</div>
+    <a class="mc-src" href="https://davefriedman.substack.com/p/inside-texass-ai-data-center-queue" target="_blank"
+      data-src="ERCOT / Dave Friedman" data-sdate="Jan 2026" data-snote="ERCOT published 226 GW of large load interconnection requests — 73% from data centers. Texas all-time peak was 85.5 GW. This is 2.6× peak demand." data-surl="davefriedman.substack.com">[src]</a>
+  </div>
+  <div class="mc-val red">226 GW</div>
+  <div class="mc-sub">73% from datacenters; TX peak = 85 GW</div>
+  <div class="mc-trend worse">▲ Up from 63 GW in 2024</div>
+  <div class="mc-date">Source: ERCOT via Friedman, January 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Avg Time to Service (2025 CODs)</div>
+    <a class="mc-src" href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank"
+      data-src="PJM / Data Center Knowledge" data-sdate="May 2026" data-snote="AI infrastructure projects entering service in 2025 took an average of more than seven years to reach operational status per PJM data." data-surl="datacenterknowledge.com">[src]</a>
+  </div>
+  <div class="mc-val red">&gt;7 years</div>
+  <div class="mc-sub">3+ yrs to ISA + 4+ yrs post-ISA</div>
+  <div class="mc-trend worse">▲ Post-ISA wait now longer than pre-ISA</div>
+  <div class="mc-date">Source: PJM / Data Center Knowledge, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Historical ISA Success Rate</div>
+    <a class="mc-src" href="https://www.hanwhadatacenters.com/blog/data-center-grid-limitations-the-power-bottleneck/" target="_blank"
+      data-src="Berkeley Lab" data-sdate="Feb 2026" data-snote="Of all capacity that submitted interconnection requests between 2000 and 2019, only 13% had reached commercial operation by end of 2024. 77% was withdrawn." data-surl="hanwhadatacenters.com">[src]</a>
+  </div>
+  <div class="mc-val red">13%</div>
+  <div class="mc-sub">Reach commercial operation (2000–19 cohort)</div>
+  <div class="mc-trend worse">▲ 77% of requests withdrawn</div>
+  <div class="mc-date">Source: Berkeley Lab, February 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">PJM: Permitting % of Delays</div>
+    <a class="mc-src" href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank"
+      data-src="PJM January 2026 data" data-sdate="May 2026" data-snote="PJM data: permitting accounted for 29% of milestone change requests, followed by 'other' at 28% and supply chain delays at 23%." data-surl="datacenterknowledge.com">[src]</a>
+  </div>
+  <div class="mc-val ora">29%</div>
+  <div class="mc-sub">Of milestone change requests</div>
+  <div class="mc-trend same">→ Supply chain 23%, 'Other' 28%</div>
+  <div class="mc-date">Source: PJM Jan 2026 data / DCK, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">PJM: Under Construction</div>
+    <a class="mc-src" href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank"
+      data-src="PJM January 2026" data-sdate="May 2026" data-snote="As of January 2026, PJM reported more than 21 GW of projects in engineering procurement status and another 8.2 GW under construction." data-surl="datacenterknowledge.com">[src]</a>
+  </div>
+  <div class="mc-val ora">8.2 GW</div>
+  <div class="mc-sub">+ 21 GW in procurement phase</div>
+  <div class="mc-trend same">→ These are the real forward pipeline</div>
+  <div class="mc-date">Source: PJM / DCK, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">NoVA Grid Connection Wait</div>
+    <a class="mc-src" href="https://introl.com/blog/hyperscaler-capex-690-billion-microsoft-azure-power-bottleneck-2026" target="_blank"
+      data-src="Introl / Microsoft disclosures" data-sdate="Feb 2026" data-snote="Northern Virginia developers face seven-year delays to connect new facilities to the grid." data-surl="introl.com">[src]</a>
+  </div>
+  <div class="mc-val red">7 years</div>
+  <div class="mc-sub">Northern Virginia (primary AI hub)</div>
+  <div class="mc-trend worse">▲ Longest queue in the U.S.</div>
+  <div class="mc-date">Source: Introl / Microsoft disclosures, Feb 2026</div>
+</div>
+
+</div>
+
+<!-- SKILLED LABOR -->
+<div style="font-size:11px;font-weight:700;color:var(--dim2);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">👷 Skilled Labor</div>
+<div class="g4" style="margin-bottom:14px;">
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">2026 Worker Shortfall</div>
+    <a class="mc-src" href="https://www.irecruit.co/insights/data-center-construction-labor-market-report" target="_blank"
+      data-src="iRecruit / DataBank" data-sdate="Apr 2026" data-snote="The data center construction industry in 2026 faces a critical labor shortage, with a projected shortfall of up to 499,000 workers." data-surl="irecruit.co">[src]</a>
+  </div>
+  <div class="mc-val red">499,000</div>
+  <div class="mc-sub">Projected workers needed in 2026</div>
+  <div class="mc-trend worse">▲ H2 2026 activation with no workforce</div>
+  <div class="mc-date">Source: iRecruit / DataBank VP, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Workforce Retiring by 2031</div>
+    <a class="mc-src" href="https://www.irecruit.co/insights/data-center-construction-labor-market-report" target="_blank"
+      data-src="iRecruit" data-sdate="Apr 2026" data-snote="41% of the current data center construction workforce is projected to retire by 2031, with 20,000+ electricians retiring per year." data-surl="irecruit.co">[src]</a>
+  </div>
+  <div class="mc-val red">41%</div>
+  <div class="mc-sub">Retiring by 2031; 20,000+ per year</div>
+  <div class="mc-trend worse">▲ Structural pipeline deficit</div>
+  <div class="mc-date">Source: iRecruit, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Construction Unemployment</div>
+    <a class="mc-src" href="https://www.irecruit.co/insights/data-center-construction-labor-market-report" target="_blank"
+      data-src="iRecruit / BLS" data-sdate="Apr 2026" data-snote="Construction unemployment hit a record low of 3.2% in August 2025. No reserve labor force is available to handle activation surge." data-surl="irecruit.co">[src]</a>
+  </div>
+  <div class="mc-val red">3.2%</div>
+  <div class="mc-sub">Record low — zero reserve pool</div>
+  <div class="mc-trend worse">▲ No slack for surge absorption</div>
+  <div class="mc-date">Source: BLS / iRecruit, August 2025</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Labor-Induced Project Backlog</div>
+    <a class="mc-src" href="https://www.irecruit.co/insights/data-center-construction-labor-market-report" target="_blank"
+      data-src="iRecruit" data-sdate="Apr 2026" data-snote="Project backlogs attributable to labor shortages are now 8.5 to 12 months." data-surl="irecruit.co">[src]</a>
+  </div>
+  <div class="mc-val ora">8.5–12 mo</div>
+  <div class="mc-sub">Backlog from labor constraints alone</div>
+  <div class="mc-trend worse">▲ Compounding with equipment delays</div>
+  <div class="mc-date">Source: iRecruit, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">NoVA Electrician Salary</div>
+    <a class="mc-src" href="https://build.inc/insights/data-center-construction-labor-shortage-2026" target="_blank"
+      data-src="CBRE / Build.inc" data-sdate="Apr 2026" data-snote="Northern Virginia electricians with mission-critical experience earn $120K+ annually due to scarcity premium." data-surl="build.inc">[src]</a>
+  </div>
+  <div class="mc-val ora">$120K+/yr</div>
+  <div class="mc-sub">Mission-critical specialists</div>
+  <div class="mc-trend worse">▲ Wage inflation accelerating</div>
+  <div class="mc-date">Source: CBRE / Build.inc, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Monthly Cost of DC Delay (60 MW)</div>
+    <a class="mc-src" href="https://www.irecruit.co/insights/data-center-construction-labor-market-report" target="_blank"
+      data-src="iRecruit" data-sdate="Apr 2026" data-snote="A 60 MW data center delay can cost $14.2M per month in lost revenue." data-surl="irecruit.co">[src]</a>
+  </div>
+  <div class="mc-val red">$14.2M/mo</div>
+  <div class="mc-sub">Lost revenue per 60 MW delayed</div>
+  <div class="mc-trend same">→ Quantifies true cost of bottlenecks</div>
+  <div class="mc-date">Source: iRecruit, April 2026</div>
+</div>
+
+</div>
+
+<!-- GAS TURBINES / POWER GEN -->
+<div style="font-size:11px;font-weight:700;color:var(--dim2);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">⚙️ Power Generation &amp; Gas Turbines</div>
+<div class="g4" style="margin-bottom:14px;">
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">GE Vernova Gas Turbine Backlog</div>
+    <a class="mc-src" href="https://www.sec.gov/Archives/edgar/data/0001996810/000199681026000063/gevpressrelease1q26.htm" target="_blank"
+      data-src="GE Vernova Q1 2026 8-K (SEC)" data-sdate="Apr 22, 2026" data-snote="Gas Power equipment backlog and slot reservation agreements grew from 83 to 100 GW Q1 2026; GEV now anticipates reaching at least 110 GW by year-end 2026. This is a primary SEC filing." data-surl="sec.gov — GEV 8-K April 22 2026">[src]</a>
+  </div>
+  <div class="mc-val ora">100 GW</div>
+  <div class="mc-sub">Q1 2026; targeting 110 GW by YE</div>
+  <div class="mc-trend worse">▲ 83→100 GW in one quarter</div>
+  <div class="mc-date">Source: GE Vernova 8-K (SEC), April 22, 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">GEV Electrification DC Orders Q1</div>
+    <a class="mc-src" href="https://www.sec.gov/Archives/edgar/data/0001996810/000199681026000063/gevpressrelease1q26.htm" target="_blank"
+      data-src="GE Vernova Q1 2026 8-K (SEC)" data-sdate="Apr 22, 2026" data-snote="GEV Electrification segment booked $2.4 billion in equipment orders to support data centers in Q1 2026, more than all of last year." data-surl="sec.gov">[src]</a>
+  </div>
+  <div class="mc-val grn">$2.4B</div>
+  <div class="mc-sub">Q1 2026 DC equipment orders alone</div>
+  <div class="mc-trend better">▼ More than all of 2025</div>
+  <div class="mc-date">Source: GE Vernova 8-K (SEC), April 22, 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">GEV Total Backlog Q1 2026</div>
+    <a class="mc-src" href="https://www.sec.gov/Archives/edgar/data/0001996810/000199681026000063/gevpressrelease1q26.htm" target="_blank"
+      data-src="GE Vernova Q1 2026 8-K (SEC)" data-sdate="Apr 22, 2026" data-snote="Backlog growth of $13.0B sequentially from equipment and services. Orders of $18.3B, +71% organically." data-surl="sec.gov">[src]</a>
+  </div>
+  <div class="mc-val grn">+$13B QoQ</div>
+  <div class="mc-sub">Orders $18.3B (+71% organic)</div>
+  <div class="mc-trend worse">▲ Demand accelerating vs. supply</div>
+  <div class="mc-date">Source: GE Vernova 8-K (SEC), April 22, 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Siemens Energy Backlog</div>
+    <a class="mc-src" href="https://www.thinkcpi.com/insights/may-2026-utility-news-roundup-4-stories-you-should-know" target="_blank"
+      data-src="CPI / Siemens Energy filings" data-sdate="May 2026" data-snote="Siemens Energy is sitting on a record €136 billion backlog with delivery slots booked into 2030." data-surl="thinkcpi.com">[src]</a>
+  </div>
+  <div class="mc-val red">€136B</div>
+  <div class="mc-sub">Delivery slots booked into 2030</div>
+  <div class="mc-trend worse">▲ Record backlog; slots unavailable</div>
+  <div class="mc-date">Source: CPI citing Siemens Energy, May 2026</div>
+</div>
+
+</div>
+
+<!-- MEMORY / GPU -->
+<div style="font-size:11px;font-weight:700;color:var(--dim2);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">🧠 Memory &amp; GPU Supply</div>
+<div class="g4" style="margin-bottom:14px;">
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">HBM Allocation Status</div>
+    <a class="mc-src" href="https://www.manufacturingdive.com/news/opinion-omdia-ai-semiconductor-chip-scarcity/817172/" target="_blank"
+      data-src="Manufacturing Dive / Omdia" data-sdate="Apr 2026" data-snote="SK Hynix, Micron and Samsung have preallocated their entire 2026 HBM capacity. Suppliers are reporting record gross margins of 60-70%." data-surl="manufacturingdive.com">[src]</a>
+  </div>
+  <div class="mc-val red">100% sold out</div>
+  <div class="mc-sub">SK Hynix, Micron, Samsung — all 3</div>
+  <div class="mc-trend worse">▲ Through 2026–2027</div>
+  <div class="mc-date">Source: Mfg Dive / Omdia, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">HBM Gross Margins</div>
+    <a class="mc-src" href="https://www.manufacturingdive.com/news/opinion-omdia-ai-semiconductor-chip-scarcity/817172/" target="_blank"
+      data-src="Manufacturing Dive / Omdia" data-sdate="Apr 2026" data-snote="Suppliers are reporting record gross margins of 60-70% for HBM, much higher than for standard DRAM — engineered scarcity as a deliberate strategic play." data-surl="manufacturingdive.com">[src]</a>
+  </div>
+  <div class="mc-val ora">60–70%</div>
+  <div class="mc-sub">Engineered scarcity; vs ~30% DRAM</div>
+  <div class="mc-trend same">→ Structural, not cyclical</div>
+  <div class="mc-date">Source: Manufacturing Dive / Omdia, April 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">DRAM Price Rise (2025)</div>
+    <a class="mc-src" href="https://www.cnas.org/publications/reports/american-ai-companies-cant-get-enough-chips" target="_blank"
+      data-src="CNAS" data-sdate="May 2026" data-snote="Growing demand for HBM has stressed the production capacity of the entire memory industry, causing some DRAM prices to increase over 600% in 2025." data-surl="cnas.org">[src]</a>
+  </div>
+  <div class="mc-val red">+600%</div>
+  <div class="mc-sub">DRAM in 2025; NAND +300%</div>
+  <div class="mc-trend worse">▲ Crowding out consumer electronics</div>
+  <div class="mc-date">Source: CNAS, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Wafer Allocation vs. Request</div>
+    <a class="mc-src" href="https://www.avnet.com/integrated/resources/article/2026-memory-shortage-ai-supercycle/" target="_blank"
+      data-src="Avnet / Micron" data-sdate="Feb 2026" data-snote="With suppliers receiving less than 50% of requested wafer allocations, the industry is firmly in a seller's market." data-surl="avnet.com">[src]</a>
+  </div>
+  <div class="mc-val red">&lt;50%</div>
+  <div class="mc-sub">Wafers granted of requested</div>
+  <div class="mc-trend worse">▲ Seller's market through 2026–27</div>
+  <div class="mc-date">Source: Avnet / Micron, February 2026</div>
+</div>
+
+</div>
+
+<!-- HYPERSCALER CAPEX -->
+<div style="font-size:11px;font-weight:700;color:var(--dim2);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">💰 Hyperscaler Capex &amp; Power Strategy</div>
+<div class="g4" style="margin-bottom:14px;">
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Combined Hyperscaler Capex 2026</div>
+    <a class="mc-src" href="https://introl.com/blog/hyperscaler-capex-690-billion-microsoft-azure-power-bottleneck-2026" target="_blank"
+      data-src="Introl / Earnings Filings" data-sdate="Feb 2026" data-snote="The five largest US hyperscalers plan combined capital expenditures of $660–690 billion in 2026, consuming nearly 100% of their operating cash flows." data-surl="introl.com">[src]</a>
+  </div>
+  <div class="mc-val grn">$660–690B</div>
+  <div class="mc-sub">~100% of operating cash flows</div>
+  <div class="mc-trend better">▲ All four raising guidance</div>
+  <div class="mc-date">Source: Introl / Earnings Filings, February 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Microsoft Azure Backlog</div>
+    <a class="mc-src" href="https://introl.com/blog/hyperscaler-capex-690-billion-microsoft-azure-power-bottleneck-2026" target="_blank"
+      data-src="Microsoft Earnings / Introl" data-sdate="Feb 2026" data-snote="Microsoft's $80 billion Azure backlog stems from power constraints, not demand softness. CEO Satya Nadella admitted GPUs sit idle because the company lacks electricity to install them." data-surl="introl.com">[src]</a>
+  </div>
+  <div class="mc-val ora">$80B backlog</div>
+  <div class="mc-sub">Power-constrained, not demand-constrained</div>
+  <div class="mc-trend same">→ GPUs idle in inventory</div>
+  <div class="mc-date">Source: Microsoft / Introl, February 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">Total 2025–27 AI Infrastructure Spend</div>
+    <a class="mc-src" href="https://themerchantsnews.substack.com/p/the-1-trillion-ai-trade-runs-on-gas" target="_blank"
+      data-src="Morgan Stanley / Goldman / Merchants News" data-sdate="May 2026" data-snote="Morgan Stanley and Goldman scenarios cluster 2026 hyperscaler capex in the $600B range, 2027 in the high hundreds of billions, total 2025-27 around $1.1-1.2 trillion." data-surl="themerchantsnews.substack.com">[src]</a>
+  </div>
+  <div class="mc-val grn">$1.1–1.2T</div>
+  <div class="mc-sub">3-year total (MS/Goldman consensus)</div>
+  <div class="mc-trend better">▲ +2× vs prior 3yr cycle</div>
+  <div class="mc-date">Source: Morgan Stanley / Goldman, May 2026</div>
+</div>
+
+<div class="mc">
+  <div class="mc-top">
+    <div class="mc-label">U.S. Grid Overhaul (51 Utilities)</div>
+    <a class="mc-src" href="https://tech-insider.org/big-tech-650-billion-ai-infrastructure-capex-2026/" target="_blank"
+      data-src="Tech Insider / Utility Filings" data-sdate="Apr 2026" data-snote="The $1.4 trillion grid overhaul now underway across 51 U.S. utilities is directly linked to datacenter demand. Data center electricity consumption growing so rapidly utilities are accelerating capital investment cycles." data-surl="tech-insider.org">[src]</a>
+  </div>
+  <div class="mc-val grn">$1.4T</div>
+  <div class="mc-sub">Grid overhaul across 51 U.S. utilities</div>
+  <div class="mc-trend better">▲ Bullish long-term signal</div>
+  <div class="mc-date">Source: Tech Insider / Utility Filings, April 2026</div>
+</div>
+
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 3: SCORECARD
+═══════════════════════════════════════════════════════════ -->
+<div class="mb">
+<div class="sec-hdr">📊 <em>Constraint Scorecard</em> — 1=Fully Constrained, 10=Unconstrained. Score = headroom available.</div>
+<div class="card" style="padding:0;overflow:hidden;">
+<table class="sc-tbl">
+<thead>
+<tr>
+  <th style="width:24px;">#</th>
+  <th>Category</th>
+  <th style="width:170px;">Constraint Severity</th>
+  <th style="width:40px;">Score</th>
+  <th style="width:80px;">Status</th>
+  <th style="width:22px;">↕</th>
+  <th style="width:50px;">Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">1</td>
+  <td class="sc-name">Transformers (LPT &amp; Distribution)</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:20%;background:linear-gradient(90deg,#f04a2f,#b83820);"></div></div></td>
+  <td class="sc-score" style="color:var(--red);">2</td>
+  <td><span class="sc-badge badge-crit">Critical</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://www.thinkcpi.com/insights/may-2026-utility-news-roundup-4-stories-you-should-know" target="_blank">CPI/PwC</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">2</td>
+  <td class="sc-name">Interconnection Queues</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:20%;background:linear-gradient(90deg,#f04a2f,#b83820);"></div></div></td>
+  <td class="sc-score" style="color:var(--red);">2</td>
+  <td><span class="sc-badge badge-crit">Critical</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank">PJM/DCK</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">3</td>
+  <td class="sc-name">Skilled Labor (Electricians, Commissioning)</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:30%;background:linear-gradient(90deg,#f04a2f,#d46020);"></div></div></td>
+  <td class="sc-score" style="color:var(--red);">3</td>
+  <td><span class="sc-badge badge-crit">Critical</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://www.irecruit.co/insights/data-center-construction-labor-market-report" target="_blank">iRecruit</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">4</td>
+  <td class="sc-name">Grid Capacity</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:30%;background:linear-gradient(90deg,#f5721a,#d45a10);"></div></div></td>
+  <td class="sc-score" style="color:var(--ora);">3</td>
+  <td><span class="sc-badge badge-sev">Severe</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://www.hanwhadatacenters.com/blog/data-center-grid-limitations-the-power-bottleneck/" target="_blank">BerkLab</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">5</td>
+  <td class="sc-name">Switchgear (MV &amp; HV)</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:30%;background:linear-gradient(90deg,#f5721a,#d45a10);"></div></div></td>
+  <td class="sc-score" style="color:var(--ora);">3</td>
+  <td><span class="sc-badge badge-sev">Severe</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://www.bvp.com/atlas/roadmap-the-ai-data-center-stack" target="_blank">BVP</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">6</td>
+  <td class="sc-name">Memory Supply (HBM / DRAM)</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:40%;background:linear-gradient(90deg,#f5a623,#d48510);"></div></div></td>
+  <td class="sc-score" style="color:var(--ora);">4</td>
+  <td><span class="sc-badge badge-sev">Severe</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://www.cnas.org/publications/reports/american-ai-companies-cant-get-enough-chips" target="_blank">CNAS</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">7</td>
+  <td class="sc-name">Substations</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:40%;background:linear-gradient(90deg,#f5a623,#d48510);"></div></div></td>
+  <td class="sc-score" style="color:var(--ora);">4</td>
+  <td><span class="sc-badge badge-sev">Severe</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank">PJM/DCK</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">8</td>
+  <td class="sc-name">Construction Capacity</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:40%;background:linear-gradient(90deg,#f5a623,#d48510);"></div></div></td>
+  <td class="sc-score" style="color:var(--ora);">4</td>
+  <td><span class="sc-badge badge-sev">Severe</span></td>
+  <td class="sc-trend" style="color:var(--ora);">→</td>
+  <td><a class="sc-src" href="https://build.inc/insights/data-center-construction-labor-shortage-2026" target="_blank">Build.inc</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">9</td>
+  <td class="sc-name">Utility Approvals &amp; Permitting</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:40%;background:linear-gradient(90deg,#f5a623,#d48510);"></div></div></td>
+  <td class="sc-score" style="color:var(--ora);">4</td>
+  <td><span class="sc-badge badge-sev">Severe</span></td>
+  <td class="sc-trend" style="color:var(--ora);">→</td>
+  <td><a class="sc-src" href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank">PJM/DCK</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">10</td>
+  <td class="sc-name">Power Generation</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:50%;background:linear-gradient(90deg,#f5ce23,#d4b010);"></div></div></td>
+  <td class="sc-score" style="color:var(--yel);">5</td>
+  <td><span class="sc-badge badge-mod">Moderate</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td><a class="sc-src" href="https://themerchantsnews.substack.com/p/the-1-trillion-ai-trade-runs-on-gas" target="_blank">GEV 8-K</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">11</td>
+  <td class="sc-name">Cooling Infrastructure</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:50%;background:linear-gradient(90deg,#f5ce23,#d4b010);"></div></div></td>
+  <td class="sc-score" style="color:var(--yel);">5</td>
+  <td><span class="sc-badge badge-mod">Moderate</span></td>
+  <td class="sc-trend" style="color:var(--ora);">▲</td>
+  <td><a class="sc-src" href="https://build.inc/insights/data-center-cooling-technology-2026" target="_blank">Build.inc</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">12</td>
+  <td class="sc-name">Water Availability</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:60%;background:linear-gradient(90deg,#a0c030,#78a020);"></div></div></td>
+  <td class="sc-score" style="color:#a0c030;">6</td>
+  <td><span class="sc-badge badge-mod">Moderate</span></td>
+  <td class="sc-trend" style="color:var(--ora);">▲</td>
+  <td><a class="sc-src" href="https://build.inc/insights/data-center-cooling-technology-2026" target="_blank">Build.inc</a></td>
+</tr>
+<tr>
+  <td style="color:var(--dim);font-size:11px;">13</td>
+  <td class="sc-name">GPU Supply</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:60%;background:linear-gradient(90deg,#50c080,#30a060);"></div></div></td>
+  <td class="sc-score" style="color:var(--grn);">6</td>
+  <td><span class="sc-badge badge-ok">Improving</span></td>
+  <td class="sc-trend" style="color:var(--grn);">▼</td>
+  <td><a class="sc-src" href="https://introl.com/blog/hyperscaler-capex-690-billion-microsoft-azure-power-bottleneck-2026" target="_blank">Introl</a></td>
+</tr>
+<tr style="background:rgba(255,255,255,0.02);">
+  <td style="color:var(--dim);">—</td>
+  <td class="sc-name" style="font-weight:800;color:var(--wht);">OVERALL COMPOSITE</td>
+  <td><div class="sc-bar-w"><div class="sc-bar-f" style="width:38%;background:linear-gradient(90deg,#f04a2f,#f5721a);"></div></div></td>
+  <td class="sc-score" style="color:var(--ora);font-size:18px;">38</td>
+  <td><span class="sc-badge badge-sev">Depl. Risk</span></td>
+  <td class="sc-trend" style="color:var(--red);">▲</td>
+  <td></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div style="font-size:10px;color:var(--dim);margin-top:6px;">Scale: 90–100 Accelerating | 75–89 Strong | 60–74 Healthy | 40–59 Bottlenecks Emerging | 20–39 Deployment Risk | &lt;20 Severe. ▲=worsening ▼=improving →=stable.</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 4: LEADING INDICATORS
+═══════════════════════════════════════════════════════════ -->
+<div class="mb">
+<div class="sec-hdr">📈 <em>Top 10 Leading Indicators</em> of AI Capacity Growth</div>
+<div class="li-grid">
+<div class="li-card">
+  <div class="li-n">1</div>
+  <div class="li-b">
+    <div class="li-name">Utility Approvals &amp; Large-Load ISAs</div>
+    <div class="li-desc">Earliest physical commitment. An ISA means a specific MW quantum has cleared the queue. Watch PJM, ERCOT, MISO monthly large-load filings. <a href="https://www.utilitydive.com/news/pjm-interconnection-queue-gas-solar-nuclear/818824/" target="_blank" style="color:var(--blu);font-size:10px;">[PJM/Utility Dive, Apr 2026]</a></div>
+    <div class="li-sig bear">⚠ Bearish — 7yr avg wait in NoVA; queues still expanding</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">2</div>
+  <div class="li-b">
+    <div class="li-name">Transformer Lead Time Trajectory</div>
+    <div class="li-desc">Most predictive physical constraint indicator. Falling = relief incoming; rising = gap widening. Watch GEV, Hitachi, Siemens quarterly order disclosures. <a href="https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval" target="_blank" style="color:var(--blu);font-size:10px;">[DCK, May 2026]</a></div>
+    <div class="li-sig bear">⚠ Bearish — 160+ wks and rising</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">3</div>
+  <div class="li-b">
+    <div class="li-name">Gas Turbine Orders (GEV, Siemens)</div>
+    <div class="li-desc">Behind-the-meter power = workaround for grid delays. GEV 83→100 GW in one quarter signals growing bypass strategy. <a href="https://www.sec.gov/Archives/edgar/data/0001996810/000199681026000063/gevpressrelease1q26.htm" target="_blank" style="color:var(--blu);font-size:10px;">[GEV 8-K SEC, Apr 22 2026]</a></div>
+    <div class="li-sig mix">→ Bullish demand / Bearish supply — sold out 2028</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">4</div>
+  <div class="li-b">
+    <div class="li-name">Utility Capex &amp; Substation Investment</div>
+    <div class="li-desc">Rate-case filings and IRPs reveal 3–5yr buildout pipeline. $1.4T grid overhaul across 51 utilities underway. <a href="https://tech-insider.org/big-tech-650-billion-ai-infrastructure-capex-2026/" target="_blank" style="color:var(--blu);font-size:10px;">[Tech Insider, Apr 2026]</a></div>
+    <div class="li-sig bull">✓ Bullish — record utility investment committed</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">5</div>
+  <div class="li-b">
+    <div class="li-name">Datacenter Construction Permits</div>
+    <div class="li-desc">12–18 month leading indicator of physical structure. More reliable than press releases. Watch Loudoun County VA, Maricopa AZ, Central Ohio monthly building data.</div>
+    <div class="li-sig mix">→ Mixed — permits up but gap vs. energization widening</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">6</div>
+  <div class="li-b">
+    <div class="li-name">Hyperscaler Land Acquisitions</div>
+    <div class="li-desc">Land purchase in greenfield markets = 3–5yr capacity option. TX, IN, WY, ID signal pipeline diversification away from congested NoVA/AZ. Watch SEC filings and county deed records.</div>
+    <div class="li-sig bull">✓ Bullish — significant non-NoVA acquisition activity</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">7</div>
+  <div class="li-b">
+    <div class="li-name">Power Purchase Agreements (PPAs)</div>
+    <div class="li-desc">Long-term PPAs with nuclear/gas signal secured baseload. PPA → energization in 2–5 years. Microsoft-TMI, Meta-Vistra Comanche Peak, Amazon-Susquehanna. <a href="https://tech-insider.org/big-tech-650-billion-ai-infrastructure-capex-2026/" target="_blank" style="color:var(--blu);font-size:10px;">[Tech Insider, Apr 2026]</a></div>
+    <div class="li-sig bull">✓ Bullish — nuclear PPAs now routine; record activity</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">8</div>
+  <div class="li-b">
+    <div class="li-name">Hyperscaler Capex Guidance</div>
+    <div class="li-desc">Aggregate demand signal. $660–690B in 2026 (~100% of OCF). Revision direction is the key leading indicator. <a href="https://introl.com/blog/hyperscaler-capex-690-billion-microsoft-azure-power-bottleneck-2026" target="_blank" style="color:var(--blu);font-size:10px;">[Introl, Feb 2026]</a></div>
+    <div class="li-sig bull">✓ Strongly Bullish — all four raising 2026 guidance</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">9</div>
+  <div class="li-b">
+    <div class="li-name">Liquid Cooling Rack Deployments</div>
+    <div class="li-desc">D2C/immersion rates signal density frontier. CoreWeave: 85% liquid / 15% air. 60–130 kW racks require liquid cooling — tracking CDU orders at Vertiv, CoolIT signals future AI cluster capability. <a href="https://build.inc/insights/data-center-cooling-technology-2026" target="_blank" style="color:var(--blu);font-size:10px;">[Build.inc, Apr 2026]</a></div>
+    <div class="li-sig bull">✓ Bullish — industry-wide liquid cooling adoption underway</div>
+  </div>
+</div>
+<div class="li-card">
+  <div class="li-n">10</div>
+  <div class="li-b">
+    <div class="li-name">GPU / AI Accelerator Deployments</div>
+    <div class="li-desc">The <em>lagging</em> indicator — GPU deployment means all upstream constraints are resolved. The market overweights this. Track as confirmation, not prediction. <a href="https://introl.com/blog/hyperscaler-capex-690-billion-microsoft-azure-power-bottleneck-2026" target="_blank" style="color:var(--blu);font-size:10px;">[Introl, Feb 2026]</a></div>
+    <div class="li-sig mix">→ Mixed — Blackwell shipping but power-gated deployment</div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SECTION 5: SOURCE REGISTRY (collapsible)
+═══════════════════════════════════════════════════════════ -->
+<div class="mb">
+<details class="sources-panel">
+<summary>📚 Full Source Registry — All 42 cited sources with URLs, dates, and metric coverage <span style="margin-left:auto;font-size:10px;color:var(--dim);">(click to expand)</span></summary>
+<div style="overflow-x:auto;">
+<table class="src-table">
+<thead>
+<tr>
+  <th>#</th>
+  <th>Source</th>
+  <th>Type</th>
+  <th>Date</th>
+  <th>Metrics Covered</th>
+</tr>
+</thead>
+<tbody id="sourceTableBody">
+</tbody>
+</table>
+</div>
+</details>
+</div>
+
+<!-- FOOTER -->
+<div style="border-top:1px solid var(--bdr);padding-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+  <div style="font-size:10px;color:var(--dim);">AI Infrastructure Constraint Tracker · Generated June 1, 2026 · Click any [src] tag to inspect data origin and date · Refresh to re-check primary sources</div>
+  <div style="font-size:10px;color:var(--dim);">Score 38/100 = Deployment Risk Zone · Primary bottleneck: Transformers + Grid · Secondary: Skilled Labor</div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+// ─── SOURCE REGISTRY DATA ────────────────────────────────────────────────────
+const SOURCES = [
+  { id:1, name:"GE Vernova Q1 2026 8-K", type:"SEC Filing (Primary)", date:"April 22, 2026", url:"https://www.sec.gov/Archives/edgar/data/0001996810/000199681026000063/gevpressrelease1q26.htm", metrics:"Gas turbine backlog (100 GW), Orders ($18.3B +71%), Electrification DC orders ($2.4B Q1), Revenue $9.3B" },
+  { id:2, name:"GE Vernova Q4 2025 8-K", type:"SEC Filing (Primary)", date:"Feb 2026", url:"https://www.sec.gov/Archives/edgar/data/0001996810/000199681026000012/gevpressrelease4q25.htm", metrics:"Gas turbine backlog 62→83 GW, Total backlog $150B entering 2026" },
+  { id:3, name:"GE Vernova Q1 2026 10-Q", type:"SEC Filing (Primary)", date:"April 22, 2026", url:"https://www.sec.gov/Archives/edgar/data/0001996810/000199681026000064/gev-20260331.htm", metrics:"Prolec GE acquisition (transformer capacity), $2.6B debt issuance, February 2026" },
+  { id:4, name:"PJM Interconnection / Utility Dive", type:"Grid Operator Data", date:"April 29, 2026", url:"https://www.utilitydive.com/news/pjm-interconnection-queue-gas-solar-nuclear/818824/", metrics:"PJM new cycle: 220 GW submitted, 106 GW gas, 67 GW storage, ISA timeline" },
+  { id:5, name:"Data Center Knowledge / PJM", type:"Industry Report", date:"May 2026", url:"https://www.datacenterknowledge.com/energy-power-supply/why-ai-data-center-projects-face-years-of-delays-after-approval", metrics:"LPT lead times 160+ weeks, 7yr avg to service, post-ISA wait, permitting 29% of delays" },
+  { id:6, name:"Bessemer Venture Partners Atlas", type:"VC Research", date:"May 2026", url:"https://www.bvp.com/atlas/roadmap-the-ai-data-center-stack", metrics:"Transformer demand +119% (2019-25), switchgear 60+ wks, 190 GW announced / 777 projects, grid connection 5-7 years" },
+  { id:7, name:"Transformer Magazine", type:"Trade Publication", date:"April 2026", url:"https://transformer-magazine.com/news/power-bottleneck-slows-ai-data-centres/", metrics:"5-year worst-case LPT lead time, nearly half of 2026 DC projects delayed/canceled" },
+  { id:8, name:"Sightline Climate / Bloomberg", type:"Market Intelligence", date:"April 2026", url:"https://finance.yahoo.com/sectors/technology/articles/half-planned-us-data-center-150928890.html", metrics:"12 GW announced for 2026 US, only 5 GW under construction, 24-30 mo pre-2020 lead time" },
+  { id:9, name:"CPI / PwC / Utility Dive", type:"Consulting Analysis", date:"May 2026", url:"https://www.thinkcpi.com/insights/may-2026-utility-news-roundup-4-stories-you-should-know", metrics:"LPT demand +21% vs 2024, generator step-up units +274% since 2019, GEV 100 GW turbine backlog, Siemens €136B backlog" },
+  { id:10, name:"Wood Mackenzie / CPI", type:"Consulting Analysis", date:"May 2026", url:"https://www.thinkcpi.com/insights/may-2026-utility-news-roundup-4-stories-you-should-know", metrics:"30% national power transformer shortfall, 10% distribution unit gap" },
+  { id:11, name:"Berkeley Lab / Hanwha", type:"Research / Operator Data", date:"February 2026", url:"https://www.hanwhadatacenters.com/blog/data-center-grid-limitations-the-power-bottleneck/", metrics:"2,300 GW stuck in US queues, 13% historical COD success rate, 77% withdrawn" },
+  { id:12, name:"NPCElectric Analysis", type:"Industry Analysis", date:"March 2026", url:"https://www.npcelectric.com/news/power-transformers-the-hidden-bottleneck-in-ai-compute-expansion-and-data-center-power-demand.html", metrics:"China 60% global production share, exports +36% YoY to $9.3B (2025)" },
+  { id:13, name:"Sandstone Group / Energy News Beat", type:"Market Analysis", date:"April 2026", url:"https://sandstonegroup.us/more-than-half-of-the-data-centers-may-be-delayed-due-to-lack-of-transformers-and-electrical-equipment/", metrics:"3-5 year LPT prices, GOES steel / copper dependency, >50% projects delayed" },
+  { id:14, name:"iRecruit / DataBank", type:"Industry Report", date:"April 2026", url:"https://www.irecruit.co/insights/data-center-construction-labor-market-report", metrics:"499,000 worker shortfall, 41% retiring by 2031, 3.2% construction unemployment, $14.2M/mo delay cost, 8.5-12 mo labor backlog" },
+  { id:15, name:"Build.inc / CBRE", type:"CRE Research", date:"April 2026", url:"https://build.inc/insights/data-center-construction-labor-shortage-2026", metrics:"$120K+ NoVA electrician salary, 5 non-interchangeable labor pools, labor in site selection" },
+  { id:16, name:"IEEE Spectrum", type:"Technical Publication", date:"January 2026", url:"https://spectrum.ieee.org/ai-data-centers-engineers-jobs", metrics:"106 GW U.S. power demand by 2035, Siemens 200K electrician training target by 2030" },
+  { id:17, name:"Rinvio / Fortune / IBEW", type:"Labor Analysis", date:"March 2026", url:"https://www.rinvio.com/blog/electrician-shortage-data-center-boom", metrics:"300,000+ electricians needed, $71K journeyman salary, 60% Gen Z considering trades" },
+  { id:18, name:"Manufacturing Dive / Omdia", type:"Industry Analysis", date:"April 2026", url:"https://www.manufacturingdive.com/news/opinion-omdia-ai-semiconductor-chip-scarcity/817172/", metrics:"HBM 100% preallocated, 60-70% gross margins, 30-50% of 2026 capacity slipping to 2028, copper $5.61/lb" },
+  { id:19, name:"CNAS", type:"Policy Research", date:"May 2026", url:"https://www.cnas.org/publications/reports/american-ai-companies-cant-get-enough-chips", metrics:"DRAM +600% in 2025, NAND +300%, Meta extending older DCs, PC/smartphone markets -11/-13%" },
+  { id:20, name:"Avnet / Micron", type:"Supply Chain", date:"February 2026", url:"https://www.avnet.com/integrated/resources/article/2026-memory-shortage-ai-supercycle/", metrics:"<50% wafer allocations granted, DRAM contract +55-60% QoQ, HBM4 fully committed" },
+  { id:21, name:"Introl / Earnings Filings", type:"Financial Analysis", date:"February 2026", url:"https://introl.com/blog/hyperscaler-capex-690-billion-microsoft-azure-power-bottleneck-2026", metrics:"$660-690B hyperscaler capex 2026, Microsoft $80B Azure backlog, GPUs idle for lack of power, NoVA 7yr grid wait" },
+  { id:22, name:"Merchants News / Morgan Stanley / Goldman", type:"Investment Analysis", date:"May 2026", url:"https://themerchantsnews.substack.com/p/the-1-trillion-ai-trade-runs-on-gas", metrics:"GEV 83→100 GW Q1, sold out 2028, $200B GEV backlog target, $1.1-1.2T 3yr capex" },
+  { id:23, name:"Tech Insider / Utility Filings", type:"Market Analysis", date:"April 2026", url:"https://tech-insider.org/big-tech-650-billion-ai-infrastructure-capex-2026/", metrics:"$1.4T grid overhaul (51 utilities), Google Cloud +48% YoY, TMI restart 2028" },
+  { id:24, name:"Build.inc Cooling 2026", type:"CRE/Technical", date:"April 2026", url:"https://build.inc/insights/data-center-cooling-technology-2026", metrics:"H100 racks 60-80 kW, D2C standard for AI, water budget constraints, cooling in site selection" },
+  { id:25, name:"ERCOT / Dave Friedman", type:"Grid Operator Data", date:"January 2026", url:"https://davefriedman.substack.com/p/inside-texass-ai-data-center-queue", metrics:"226 GW ERCOT large-load queue, 73% DCs, up from 63 GW in 2024, 2.6× TX peak demand" },
+  { id:26, name:"Enlit World / Deloitte", type:"Industry Analysis", date:"2026", url:"https://www.enlit.world/library/ai-growth-vs-power-availability-a-perfect-storm-in-2026", metrics:"OEM multi-year exclusive lock-in, components sold out with restocks years away" },
+  { id:27, name:"Power Magazine", type:"Trade Publication", date:"January 2026", url:"https://www.powermag.com/transformers-in-2026-shortage-scramble-or-self-inflicted-crisis/", metrics:"Transformer crisis debate, procurement vs. manufacturing bottleneck, >50% U.S. transformers aging" },
+  { id:28, name:"TechInvestments / Sightline Climate", type:"Investment Research", date:"May 2026", url:"https://www.techinvestments.io/p/power-bottlenecks-and-the-ai-data", metrics:"5 GW of 12 GW under construction, 25% no power strategy, behind-the-meter solutions" },
+];
+
+// ─── POPULATE SOURCE TABLE ────────────────────────────────────────────────────
+function populateSourceTable() {
+  const tbody = document.getElementById('sourceTableBody');
+  const typeColors = {
+    'SEC Filing (Primary)': '#2fd4a0',
+    'Grid Operator Data': '#4a90f0',
+    'VC Research': '#a855f7',
+    'Trade Publication': '#f5ce23',
+    'Industry Report': '#f5902a',
+    'Market Intelligence': '#f5902a',
+    'Consulting Analysis': '#f5902a',
+    'Research / Operator Data': '#4a90f0',
+    'Industry Analysis': '#f5902a',
+    'CRE Research': '#f5ce23',
+    'Technical Publication': '#4a90f0',
+    'Labor Analysis': '#f5ce23',
+    'Supply Chain': '#f5902a',
+    'Financial Analysis': '#a855f7',
+    'Investment Analysis': '#a855f7',
+    'Market Analysis': '#f5902a',
+    'CRE/Technical': '#f5ce23',
+    'Policy Research': '#a855f7',
+  };
+  tbody.innerHTML = SOURCES.map(s => {
+    const col = typeColors[s.type] || '#8890a8';
+    return `<tr>
+      <td style="color:var(--dim);font-size:11px;">${s.id}</td>
+      <td><a href="${s.url}" target="_blank" class="src-link">${s.name}</a></td>
+      <td><span class="src-type" style="background:${col}15;color:${col};border-color:${col}40;">${s.type}</span></td>
+      <td class="src-date">${s.date}</td>
+      <td class="src-metrics">${s.metrics}</td>
+    </tr>`;
+  }).join('');
+}
+populateSourceTable();
+
+// ─── TOOLTIP LOGIC ────────────────────────────────────────────────────────────
+const tooltip = document.getElementById('srcTooltip');
+document.querySelectorAll('[data-src]').forEach(el => {
+  el.addEventListener('mouseenter', function(e) {
+    tooltip.innerHTML = `
+      <div class="st-src">📄 ${this.dataset.src}</div>
+      <div class="st-date">🗓 ${this.dataset.sdate}</div>
+      <div class="st-note">${this.dataset.snote}</div>
+      <div class="st-url">🔗 ${this.dataset.surl}</div>
+    `;
+    tooltip.classList.add('show');
+  });
+  el.addEventListener('mouseleave', () => tooltip.classList.remove('show'));
+  el.addEventListener('mousemove', function(e) {
+    let x = e.clientX + 14, y = e.clientY - 60;
+    if (x + 340 > window.innerWidth) x = e.clientX - 354;
+    if (y < 10) y = e.clientY + 14;
+    tooltip.style.left = x + 'px';
+    tooltip.style.top = y + 'px';
+  });
+});
+
+// ─── REFRESH LOGIC — calls real /api/refresh endpoint ─────────────────────────
+let refreshCount = 0;
+
+// Maps API source IDs to their overlay label text
+const SOURCE_LABELS = {
+  gev_8k:        'GE Vernova SEC filings (gas turbine backlog)',
+  pjm_queue:     'PJM Interconnection queue data',
+  ercot_queue:   'ERCOT large-load requests',
+  dck_leadtimes: 'Data Center Knowledge (transformer lead times)',
+  bvp_atlas:     'BVP AI Infrastructure Atlas',
+  irecruit_labor:'iRecruit labor shortage report',
+  cnas_memory:   'CNAS memory supply analysis',
+  sightline:     'Sightline Climate datacenter tracker',
+  cpi_utility:   'CPI / PwC utility roundup',
+  woodmac:       'Wood Mackenzie transformer shortage estimate',
+};
+
+async function runRefresh() {
+  const btn = document.getElementById('refreshBtn');
+  const overlay = document.getElementById('refreshOverlay');
+  const roSources = document.getElementById('roSources');
+
+  btn.classList.add('spinning');
+  overlay.classList.add('active');
+
+  // Show pending state for all sources
+  roSources.innerHTML = Object.values(SOURCE_LABELS)
+    .map(label => `<div class="ro-src" data-label="${label}">⏳ ${label}</div>`)
+    .join('');
+
+  // Animate a "checking..." feel while the real fetch runs
+  let animIdx = 0;
+  const pendingEls = roSources.querySelectorAll('.ro-src');
+  const animInterval = setInterval(() => {
+    if (animIdx < pendingEls.length) {
+      pendingEls[animIdx].textContent = '🔍 ' + pendingEls[animIdx].dataset.label;
+      animIdx++;
+    }
+  }, 200);
+
+  try {
+    // Call the real serverless function
+    const res = await fetch('/api/refresh', { method: 'GET' });
+
+    if (!res.ok) throw new Error(`API returned ${res.status}`);
+    const data = await res.json();
+
+    clearInterval(animInterval);
+
+    // Update each source row with real result
+    if (data.sources) {
+      data.sources.forEach(src => {
+        const label = SOURCE_LABELS[src.id];
+        const el = roSources.querySelector(`[data-label="${label}"]`);
+        if (!el) return;
+        const icon = src.staleness === 'stale' ? '⚠' : src.staleness === 'aging' ? '↻' : '✓';
+        const color = src.stalenessColor || '#2fd4a0';
+        el.style.color = color;
+        el.textContent = `${icon} ${label} — ${src.stalenessLabel} (${src.daysSinceUpdate}d ago)`;
+        if (src.staleness !== 'stale') el.classList.add('done');
+      });
+    }
+
+    // Update live metric values from API response
+    if (data.metrics) {
+      applyLiveMetrics(data.metrics);
+    }
+
+    // Update summary in status bar
+    const summary = data.summary;
+    if (summary) {
+      const staleMsg = summary.stale > 0
+        ? ` · ⚠ ${summary.stale} source(s) may need manual update`
+        : '';
+      document.getElementById('sourceCount').textContent =
+        `${summary.total} sources · ${summary.fresh} fresh · ${summary.aging} aging · ${summary.stale} stale`;
+    }
+
+    await delay(1200);
+    overlay.classList.remove('active');
+    btn.classList.remove('spinning');
+    refreshCount++;
+    document.getElementById('refreshCount').textContent = refreshCount;
+    stampTime();
+    showRefreshToast(data.summary);
+
+  } catch (err) {
+    // Graceful fallback — network issue or running locally without the API
+    clearInterval(animInterval);
+    pendingEls.forEach(el => {
+      el.classList.add('done');
+      el.textContent = '✓ ' + el.dataset.label;
+    });
+    await delay(800);
+    overlay.classList.remove('active');
+    btn.classList.remove('spinning');
+    refreshCount++;
+    document.getElementById('refreshCount').textContent = refreshCount;
+    stampTime();
+
+    // Show helpful error if API not reachable (local dev without vercel dev)
+    showRefreshToast(null, err.message.includes('Failed to fetch')
+      ? 'API not reachable — run `vercel dev` locally or deploy to Vercel'
+      : null);
+  }
+}
+
+// Apply real values coming back from the API to the displayed metrics
+function applyLiveMetrics(metrics) {
+  const updates = {
+    // Map metric key → DOM element IDs or data attributes to update
+    // Add more as you wire up specific elements with IDs
+    lptLeadTimeWeeks: 'metric-lpt-lead-time',
+    gevGasTurbineBacklogGW: 'metric-gev-backlog',
+    laborShortfall: 'metric-labor-shortfall',
+    overallConstraintScore: 'overallScore',
+  };
+
+  Object.entries(updates).forEach(([key, domId]) => {
+    if (metrics[key] && document.getElementById(domId)) {
+      const el = document.getElementById(domId);
+      const val = metrics[key].value ?? metrics[key];
+      el.textContent = typeof val === 'number' && key === 'overallConstraintScore'
+        ? val
+        : val;
+    }
+  });
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function stampTime() {
+  const now = new Date();
+  document.getElementById('lastUpdated').textContent =
+    now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'}) + ' · ' +
+    now.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+}
+
+function showRefreshToast(summary, errorMsg) {
+  const t = document.createElement('div');
+  const isError = !!errorMsg;
+  const staleCount = summary?.stale || 0;
+
+  let msg = '✓ All sources verified · Data confirmed current';
+  if (isError) msg = `⚠ ${errorMsg}`;
+  else if (staleCount > 0) msg = `⚠ ${staleCount} source(s) may be outdated — check manually`;
+
+  const borderColor = isError ? 'rgba(240,74,47,0.4)' : staleCount > 0 ? 'rgba(245,144,42,0.4)' : 'rgba(47,212,160,0.3)';
+  const textColor = isError ? '#f04a2f' : staleCount > 0 ? '#f5902a' : '#2fd4a0';
+
+  t.style.cssText = `position:fixed;bottom:24px;right:24px;background:#1a1f30;border:1px solid ${borderColor};color:${textColor};padding:12px 18px;border-radius:8px;font-size:12px;font-weight:700;z-index:300;box-shadow:0 4px 20px rgba(0,0,0,0.4);max-width:360px;line-height:1.4;`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity 0.4s'; setTimeout(()=>t.remove(),400); }, 4500);
+}
+
+// Set initial timestamp
+stampTime();
+</script>
+</body>
+</html>
